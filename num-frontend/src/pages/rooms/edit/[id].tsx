@@ -91,7 +91,7 @@ const EditRoomPage: NextPage = () => {
                         {/* 3.1. Мэдээлэл Засварлах Tab */}
                         <Tabs.Panel value="details" pt="lg">
                             <RoomForm 
-                                formik={formik}
+                                formik={formik as any}
                                 isSubmitting={isSubmitting}
                                 apiError={null} // Алдааг hook дотор notification-оор харуулж байгаа
                             />

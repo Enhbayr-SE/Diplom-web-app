@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFormik } from 'formik';
 import { getRoomById, updateRoom } from '@/services/room';
-import { Room, UpdateRoomPayload } from '@/services/room/type';
+import { Room, CreateRoomPayload } from '@/services/room/type';
 import { validationSchema, initialValues } from '@/config/roomFormConfig';
 import { notifications } from '@mantine/notifications';
 
@@ -10,53 +10,16 @@ export const useRoomEdit = (roomId: number | null) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // 1. Өгөгдлийг татаж авах функц
-const fetchRoom = async (id: number) => {
-        setLoading(true);
-        setError(null);
-        try {
-            // API-аас мэдээллийг татаж авах
-            const response = await getRoomById(id);
-            const data = response; 
-
-            setRoom(data);
-
-            // 💡 Autofill хийх хэсэг: data-ийн утгуудыг Formik-т тааруулж байна.
-            formik.setValues({ 
-                // data.room_number -> 306
-                room_number: data.room_number,
-                // data.location -> "B Байр, 3-р давхар"
-                location: data.location,
-                // data.capacity -> 25
-                capacity: data.capacity,
-                // data.description -> "Том хэмжээний..."
-                description: data.description,
-                // data.status -> "ACTIVE"
-                status: data.status,
-                // data.category -> "Лекцийн танхим"
-                category: data.category
-            });
-
-        } catch (e: any) {
-            // ... алдааг барих ...
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // 2. Formik тохиргоо
-    const formik = useFormik<UpdateRoomPayload>({
-        // Татсан өгөгдөл ирэхээс өмнө initialValues ашиглана
+    // 2. Formik тохиргоо (fetchRoom-оос өмнө байх ёстой)
+    const formik = useFormik<CreateRoomPayload>({
         initialValues,
         validationSchema,
-        enableReinitialize: true, // Room state өөрчлөгдөхөд Formik-ийг дахин эхлүүлэх
+        enableReinitialize: true,
         onSubmit: async (values) => {
             if (!roomId) return;
-            
             try {
                 const updatedRoom = await updateRoom(roomId, values);
-                setRoom(updatedRoom); // Шинэчилсэн утгуудыг state-д хадгалах
-                
+                setRoom(updatedRoom);
                 notifications.show({
                     title: 'Амжилттай Шинэчиллээ',
                     message: `Өрөө №${updatedRoom.room_number} амжилттай шинэчлэгдлээ.`,
@@ -72,6 +35,31 @@ const fetchRoom = async (id: number) => {
         },
     });
 
+    // 1. Өгөгдлийг татаж авах функц
+    const fetchRoom = async (id: number) => {
+        setLoading(true);
+        setError(null);
+        try {
+            const data = await getRoomById(id);
+            setRoom(data);
+
+            // Autofill: default утга өгч undefined-г арилгана
+            formik.setValues({
+                id: data.id,
+                room_number: data.room_number ?? 0,
+                location: data.location ?? '',
+                capacity: data.capacity ?? 0,
+                description: data.description ?? '',
+                status: data.status ?? 'ACTIVE',
+                category: data.category ?? '',
+            });
+        } catch (e: any) {
+            setError(e.message || 'Өрөөний мэдээлэл татахад алдаа гарлаа.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
     // 3. Effect: ID өөрчлөгдөхөд дата татах
     useEffect(() => {
         if (roomId) {
@@ -79,12 +67,12 @@ const fetchRoom = async (id: number) => {
         }
     }, [roomId]);
 
-    return { 
-        room, 
-        loading, 
-        error, 
-        formik, 
+    return {
+        room,
+        loading,
+        error,
+        formik,
         isSubmitting: formik.isSubmitting,
-        fetchRoom // Зургийн үйлдэл хийсний дараа датаг дахин татахад зориулав
+        fetchRoom,
     };
 };
